@@ -1,0 +1,70 @@
+# Выпуск программы Florytm: Windows (.exe) и Mac (.dmg) + автообновление.
+# Как выпустить: поменять "version" в package.json → GitHub → Releases → Draft a new release →
+# тег v<версия> (например v1.0.2) → Publish. Через ~15 минут файлы появятся в этом выпуске.
+# Постоянные ссылки для сайта (всегда последняя версия):
+#   https://github.com/florytm-pl/florytm-desktop/releases/latest/download/Florytm-Setup.exe
+#   https://github.com/florytm-pl/florytm-desktop/releases/latest/download/Florytm-Mac-AppleSilicon.dmg
+#   https://github.com/florytm-pl/florytm-desktop/releases/latest/download/Florytm-Mac-Intel.dmg
+name: Florytm Release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: sudo apt-get update && sudo apt-get install -y nsis
+      - run: npm install --no-audit --no-fund
+      - run: bash build-win.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            dist/Florytm-Setup.exe
+            dist/latest.yml
+
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund
+      - run: mkdir -p build && curl -sfL https://app.florytm.pl/icon-512.png -o build/icon.png
+      - run: npx electron-builder --mac dmg --arm64 --x64 --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - run: |
+          mv dist/Florytm-Mac-arm64.dmg dist/Florytm-Mac-AppleSilicon.dmg
+          mv dist/Florytm-Mac-x64.dmg dist/Florytm-Mac-Intel.dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac
+          path: dist/Florytm-Mac-*.dmg
+
+  publish:
+    needs: [windows, mac]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - run: ls -la out
+      - name: Приложить файлы к выпуску
+        if: github.event_name == 'release'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.release.tag_name }}
+          files: |
+            out/Florytm-Setup.exe
+            out/latest.yml
+            out/Florytm-Mac-AppleSilicon.dmg
+            out/Florytm-Mac-Intel.dmg
