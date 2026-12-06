@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="pl">
 <head>
 <meta charset="utf-8">
-<title>Florytm — нет связи</title>
+<title>Florytm</title>
 <style>
   html,body{height:100%;margin:0}
   body{display:flex;align-items:center;justify-content:center;background:#f8fafc;font-family:Segoe UI,Arial,sans-serif;color:#1f2a1a}
@@ -21,13 +21,20 @@
       <path d="M182 136c40 0 70 30 74 64-40 0-70-30-74-64z" fill="#6b8a3a"/><path d="M330 192c-4 34-34 64-74 64 4-34 34-64 74-64z" fill="#6b8a3a"/>
       <path d="M182 246c40 0 70 30 74 64-40 0-70-30-74-64z" fill="#6b8a3a"/></svg>
   </div>
-  <h1>Нет связи с Florytm</h1>
-  <p>Проверьте интернет. Как только связь появится, нажмите «Повторить» — программа откроется на том же месте.</p>
-  <button id="r">Повторить</button>
-  <small>Повтор автоматически каждые 15 секунд</small>
+  <h1 id="h">Brak połączenia z Florytm</h1>
+  <p id="p">Sprawdź internet. Gdy połączenie wróci, naciśnij «Ponów» — program otworzy się w tym samym miejscu.</p>
+  <button id="r">Ponów</button>
+  <small id="s">Ponowna próba automatycznie co 15 sekund</small>
 </div>
 <script>
-  const url = new URLSearchParams(location.search).get('url') || 'https://app.florytm.pl/';
+  const q = new URLSearchParams(location.search);
+  const url = q.get('url') || 'https://app.florytm.pl/';
+  const T = {
+    uk: ['Немає зв’язку з Florytm', 'Перевірте інтернет. Щойно зв’язок з’явиться, натисніть «Повторити» — програма відкриється на тому ж місці.', 'Повторити', 'Повтор автоматично кожні 15 секунд'],
+    en: ['No connection to Florytm', 'Check the internet. As soon as the connection is back, press «Retry» — the program will open in the same place.', 'Retry', 'Retrying automatically every 15 seconds'],
+    ru: ['Нет связи с Florytm', 'Проверьте интернет. Как только связь появится, нажмите «Повторить» — программа откроется на том же месте.', 'Повторить', 'Повтор автоматически каждые 15 секунд'],
+  }[q.get('lang')];
+  if (T) { document.documentElement.lang = q.get('lang'); ['h', 'p', 'r', 's'].forEach((id, i) => { document.getElementById(id).textContent = T[i]; }); }
   const go = () => { location.href = url; };
   document.getElementById('r').onclick = go;
   setInterval(() => { if (navigator.onLine) go(); }, 15000);

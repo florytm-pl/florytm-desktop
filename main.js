@@ -12,6 +12,40 @@ const BAR = 32; // высота светлой полосы окна
 const IS_MAC = process.platform === 'darwin';
 
 let APP_URL = process.env.FLORYTM_URL || PROD_URL;
+// Тестовая версия (Ctrl+Shift+T) — только для разработчика: запуск с ключом --dev или FLORYTM_DEV=1.
+// У клиентов программа всегда открывает рабочую версию (тестовая работает с той же базой данных).
+const DEV = process.argv.includes('--dev') || process.env.FLORYTM_DEV === '1';
+// Удалённая помощь: RustDesk QuickSupport — клиент запускает и диктует свой ID поддержке.
+const HELP_URL = 'https://rustdesk.com/download';
+
+// Язык сообщений окна — тот, что выбран в программе (запоминается), иначе польский.
+const TXT = {
+  pl: { autoOn: 'Florytm będzie uruchamiać się razem z komputerem', autoOff: 'Autostart Florytm wyłączony',
+    upd: v => `Pobrano aktualizację Florytm ${v}. Zainstaluje się przy następnym zamknięciu programu.`,
+    updWin: 'Automatyczna aktualizacja działa w zainstalowanym programie dla Windows',
+    updReady: 'Aktualizacja już pobrana — zamknij i otwórz Florytm ponownie', latest: v => `Masz najnowszą wersję Florytm ${v}`,
+    noNet: 'Nie udało się sprawdzić aktualizacji — brak połączenia', test: 'Wersja testowa Florytm', prod: 'Wersja produkcyjna Florytm',
+    help: 'Otwieram stronę RustDesk: pobierz i uruchom program, a potem podaj wsparciu Florytm swój ID.' },
+  uk: { autoOn: 'Florytm запускатиметься разом із комп’ютером', autoOff: 'Автозапуск Florytm вимкнено',
+    upd: v => `Завантажено оновлення Florytm ${v}. Воно встановиться під час наступного закриття програми.`,
+    updWin: 'Автооновлення працює у встановленій програмі для Windows',
+    updReady: 'Оновлення вже завантажено — закрийте й відкрийте Florytm', latest: v => `У вас остання версія Florytm ${v}`,
+    noNet: 'Не вдалося перевірити оновлення — немає зв’язку', test: 'Тестова версія Florytm', prod: 'Робоча версія Florytm',
+    help: 'Відкриваю сторінку RustDesk: завантажте й запустіть програму, потім продиктуйте підтримці Florytm свій ID.' },
+  en: { autoOn: 'Florytm will start together with the computer', autoOff: 'Florytm autostart turned off',
+    upd: v => `Florytm update ${v} downloaded. It will be installed the next time the program is closed.`,
+    updWin: 'Automatic updates work in the installed Windows program',
+    updReady: 'The update is already downloaded — close and reopen Florytm', latest: v => `You have the latest Florytm version ${v}`,
+    noNet: 'Could not check for updates — no connection', test: 'Florytm test version', prod: 'Florytm production version',
+    help: 'Opening the RustDesk page: download and run the program, then tell Florytm support your ID.' },
+  ru: { autoOn: 'Florytm будет запускаться вместе с компьютером', autoOff: 'Автозапуск Florytm выключен',
+    upd: v => `Загружено обновление Florytm ${v}. Оно установится при следующем закрытии программы.`,
+    updWin: 'Автообновление работает в установленной программе для Windows',
+    updReady: 'Обновление уже загружено — закройте и откройте Florytm', latest: v => `У вас последняя версия Florytm ${v}`,
+    noNet: 'Не удалось проверить обновления — нет связи', test: 'Тестовая версия Florytm', prod: 'Рабочая версия Florytm',
+    help: 'Открываю страницу RustDesk: скачайте и запустите программу, потом продиктуйте поддержке Florytm свой ID.' },
+};
+const T = () => TXT[loadState().lang] || TXT.pl;
 
 // Одна копия программы: второй запуск просто показывает уже открытое окно.
 if (!app.requestSingleInstanceLock()) app.quit();
@@ -36,7 +70,7 @@ function layout() {
 }
 
 function showOffline() {
-  view.webContents.loadFile(path.join(__dirname, 'offline.html'), { query: { url: APP_URL } });
+  view.webContents.loadFile(path.join(__dirname, 'offline.html'), { query: { url: APP_URL, lang: loadState().lang || 'pl' } });
 }
 
 function toast(text) {
@@ -47,7 +81,7 @@ function toast(text) {
 
 function createWindow() {
   const st = loadState();
-  if (!process.env.FLORYTM_URL && st.test) APP_URL = TEST_URL;
+  if (!process.env.FLORYTM_URL && st.test && DEV) APP_URL = TEST_URL;
   app.setLoginItemSettings({ openAtLogin: !!st.autostart });
 
   win = new BrowserWindow({
@@ -80,6 +114,13 @@ function createWindow() {
   win.once('ready-to-show', () => { layout(); win.show(); wc.focus(); });
 
   wc.loadURL(APP_URL);
+  // Запоминаем язык, выбранный в программе, — на нём экран «Нет связи» и сообщения окна.
+  wc.on('did-finish-load', () => {
+    if (!isAllowed(wc.getURL())) return;
+    wc.executeJavaScript("localStorage.getItem('florytm-lang')").then(l => {
+      if (['pl', 'uk', 'en', 'ru'].includes(l) && loadState().lang !== l) writeState({ ...loadState(), lang: l });
+    }).catch(() => {});
+  });
   wc.on('page-title-updated', (_e, t) => win.setTitle(t && !t.startsWith('Florytm') ? `Florytm — ${t}` : 'Florytm'));
 
   // Нет интернета или сервер не ответил — понятный экран с кнопкой «Повторить».
@@ -105,16 +146,18 @@ function createWindow() {
     else if (c && (k === '=' || k === '+')) { wc.setZoomLevel(wc.getZoomLevel() + 0.5); e.preventDefault(); }
     else if (c && k === '-') { wc.setZoomLevel(wc.getZoomLevel() - 0.5); e.preventDefault(); }
     else if (c && k === '0') { wc.setZoomLevel(0); e.preventDefault(); }
-    // Ctrl+Shift+T — переключить рабочую / тестовую версию (для владельца).
-    else if (c && input.shift && k.toLowerCase() === 't') {
+    // Ctrl+Shift+T — рабочая / тестовая версия: только у разработчика (запуск с --dev).
+    else if (DEV && c && input.shift && k.toLowerCase() === 't') {
       const s = loadState(); s.test = !s.test; writeState(s);
-      APP_URL = s.test ? TEST_URL : PROD_URL; wc.loadURL(APP_URL); e.preventDefault();
+      APP_URL = s.test ? TEST_URL : PROD_URL; wc.loadURL(APP_URL); toast(s.test ? T().test : T().prod); e.preventDefault();
     }
+    // F1 или Ctrl+Shift+H — удалённая помощь (RustDesk).
+    else if (k === 'F1' || (c && input.shift && k.toLowerCase() === 'h')) { remoteHelp(); e.preventDefault(); }
     // Ctrl+Shift+A — запускать Florytm вместе с компьютером (вкл./выкл.).
     else if (c && input.shift && k.toLowerCase() === 'a') {
       const s = loadState(); s.autostart = !s.autostart; writeState(s);
       app.setLoginItemSettings({ openAtLogin: s.autostart });
-      toast(s.autostart ? 'Florytm будет запускаться вместе с компьютером' : 'Автозапуск Florytm выключен');
+      toast(s.autostart ? T().autoOn : T().autoOff);
       e.preventDefault();
     }
     // Ctrl+Shift+U — проверить обновление программы сейчас.
@@ -138,7 +181,7 @@ function setupUpdater() {
     updater.autoInstallOnAppQuit = true; // ставится тихо, когда программу закрывают
     updater.on('update-downloaded', (info) => {
       updateReady = true;
-      toast(`Загружено обновление Florytm ${info.version}. Оно установится при следующем закрытии программы.`);
+      toast(T().upd(info.version));
     });
     updater.on('error', () => { /* нет связи или ещё нет выпусков — не мешаем работе */ });
     setTimeout(() => checkUpdates(false), 15000);
@@ -146,12 +189,15 @@ function setupUpdater() {
   } catch { updater = null; }
 }
 function checkUpdates(manual) {
-  if (!updater) { if (manual) toast('Автообновление работает в установленной программе для Windows'); return; }
-  if (updateReady) { if (manual) toast('Обновление уже загружено — закройте и откройте Florytm'); return; }
+  if (!updater) { if (manual) toast(T().updWin); return; }
+  if (updateReady) { if (manual) toast(T().updReady); return; }
   updater.checkForUpdates()
-    .then(r => { if (manual && (!r || !r.isUpdateAvailable)) toast(`У вас последняя версия Florytm ${app.getVersion()}`); })
-    .catch(() => { if (manual) toast('Не удалось проверить обновления — нет связи'); });
+    .then(r => { if (manual && (!r || !r.isUpdateAvailable)) toast(T().latest(app.getVersion())); })
+    .catch(() => { if (manual) toast(T().noNet); });
 }
+
+// Удалённая помощь: открыть страницу RustDesk в обычном браузере и подсказать, что делать.
+function remoteHelp() { toast(T().help); shell.openExternal(HELP_URL); }
 
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
 
