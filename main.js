@@ -1,5 +1,5 @@
 // Florytm для Windows и Mac: окно программы app.florytm.pl без браузера.
-const { app, BrowserWindow, WebContentsView, shell, Menu, session } = require('electron');
+const { app, BrowserWindow, WebContentsView, shell, Menu, session, dialog, ipcMain } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -25,25 +25,33 @@ const TXT = {
     updWin: 'Automatyczna aktualizacja działa w zainstalowanym programie dla Windows',
     updReady: 'Aktualizacja już pobrana — zamknij i otwórz Florytm ponownie', latest: v => `Masz najnowszą wersję Florytm ${v}`,
     noNet: 'Nie udało się sprawdzić aktualizacji — brak połączenia', test: 'Wersja testowa Florytm', prod: 'Wersja produkcyjna Florytm',
-    help: 'Otwieram stronę RustDesk: pobierz i uruchom program, a potem podaj wsparciu Florytm swój ID.' },
+    help: 'Otwieram stronę RustDesk: pobierz i uruchom program, a potem podaj wsparciu Florytm swój ID.',
+    noPort: 'Nie widzę drukarki fiskalnej na USB/COM. Sprawdź, czy Posnet jest włączony i podłączony kablem (i czy jest sterownik USB).',
+    pick: 'Wybierz port drukarki fiskalnej Posnet', ok: 'Połącz', cancel: 'Anuluj' },
   uk: { autoOn: 'Florytm запускатиметься разом із комп’ютером', autoOff: 'Автозапуск Florytm вимкнено',
     upd: v => `Завантажено оновлення Florytm ${v}. Воно встановиться під час наступного закриття програми.`,
     updWin: 'Автооновлення працює у встановленій програмі для Windows',
     updReady: 'Оновлення вже завантажено — закрийте й відкрийте Florytm', latest: v => `У вас остання версія Florytm ${v}`,
     noNet: 'Не вдалося перевірити оновлення — немає зв’язку', test: 'Тестова версія Florytm', prod: 'Робоча версія Florytm',
-    help: 'Відкриваю сторінку RustDesk: завантажте й запустіть програму, потім продиктуйте підтримці Florytm свій ID.' },
+    help: 'Відкриваю сторінку RustDesk: завантажте й запустіть програму, потім продиктуйте підтримці Florytm свій ID.',
+    noPort: 'Не бачу фіскального принтера на USB/COM. Перевірте, що Posnet увімкнений і підключений кабелем (і встановлено драйвер USB).',
+    pick: 'Виберіть порт фіскального принтера Posnet', ok: 'Підключити', cancel: 'Скасувати' },
   en: { autoOn: 'Florytm will start together with the computer', autoOff: 'Florytm autostart turned off',
     upd: v => `Florytm update ${v} downloaded. It will be installed the next time the program is closed.`,
     updWin: 'Automatic updates work in the installed Windows program',
     updReady: 'The update is already downloaded — close and reopen Florytm', latest: v => `You have the latest Florytm version ${v}`,
     noNet: 'Could not check for updates — no connection', test: 'Florytm test version', prod: 'Florytm production version',
-    help: 'Opening the RustDesk page: download and run the program, then tell Florytm support your ID.' },
+    help: 'Opening the RustDesk page: download and run the program, then tell Florytm support your ID.',
+    noPort: 'No fiscal printer found on USB/COM. Check that the Posnet is on and connected by cable (and the USB driver is installed).',
+    pick: 'Choose the Posnet fiscal printer port', ok: 'Connect', cancel: 'Cancel' },
   ru: { autoOn: 'Florytm будет запускаться вместе с компьютером', autoOff: 'Автозапуск Florytm выключен',
     upd: v => `Загружено обновление Florytm ${v}. Оно установится при следующем закрытии программы.`,
     updWin: 'Автообновление работает в установленной программе для Windows',
     updReady: 'Обновление уже загружено — закройте и откройте Florytm', latest: v => `У вас последняя версия Florytm ${v}`,
     noNet: 'Не удалось проверить обновления — нет связи', test: 'Тестовая версия Florytm', prod: 'Рабочая версия Florytm',
-    help: 'Открываю страницу RustDesk: скачайте и запустите программу, потом продиктуйте поддержке Florytm свой ID.' },
+    help: 'Открываю страницу RustDesk: скачайте и запустите программу, потом продиктуйте поддержке Florytm свой ID.',
+    noPort: 'Не вижу фискального принтера на USB/COM. Проверьте, что Posnet включён и подключён кабелем (и установлен драйвер USB).',
+    pick: 'Выберите порт фискального принтера Posnet', ok: 'Подключить', cancel: 'Отмена' },
 };
 const T = () => TXT[loadState().lang] || TXT.pl;
 
@@ -101,7 +109,7 @@ function createWindow() {
   Menu.setApplicationMenu(null);
   win.loadFile(path.join(__dirname, 'titlebar.html'), { query: { mac: IS_MAC ? '1' : '0' } });
 
-  view = new WebContentsView({ webPreferences: { contextIsolation: true, sandbox: true, spellcheck: false } });
+  view = new WebContentsView({ webPreferences: { contextIsolation: true, sandbox: true, spellcheck: false, preload: path.join(__dirname, 'preload.js') } });
   view.setBackgroundColor('#f8fafc');
   win.contentView.addChildView(view);
   const wc = view.webContents;
@@ -199,12 +207,41 @@ function checkUpdates(manual) {
 // Удалённая помощь: открыть страницу RustDesk в обычном браузере и подсказать, что делать.
 function remoteHelp() { toast(T().help); shell.openExternal(HELP_URL); }
 
+// ---------- Сетевой Posnet (TCP) ----------
+// Страница Florytm шлёт кадры протокола Posnet, программа передаёт их по TCP (posnet-net.js) и возвращает ответ.
+// Только страницы Florytm и только адреса локальной сети — чтобы через программу нельзя было ходить в интернет.
+const posnetNet = require('./posnet-net');
+const ourFrame = (e) => { try { return ALLOWED_HOSTS.includes(new URL(e.senderFrame.url).hostname); } catch { return false; } };
+const guard = (fn) => (e, ...a) => { if (!ourFrame(e)) throw new Error('forbidden'); return fn(...a); };
+ipcMain.handle('posnet:open', guard((host, port) => posnetNet.open(host, port)));
+ipcMain.handle('posnet:x', guard((id, bytes, ms) => posnetNet.exchange(id, bytes, ms)));
+ipcMain.handle('posnet:close', guard((id) => posnetNet.close(id)));
+
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
 
 app.whenReady().then(() => {
   // Разрешаем программе только уведомления и буфер обмена; камеру/микрофон/геолокацию — нет.
-  session.defaultSession.setPermissionRequestHandler((_wc, perm, cb) => {
+  const ses = session.defaultSession;
+  ses.setPermissionRequestHandler((_wc, perm, cb) => {
     cb(['notifications', 'clipboard-read', 'clipboard-sanitized-write', 'fullscreen'].includes(perm));
+  });
+  // Фискальный принтер (Web Serial): только для страниц Florytm. Выбранный порт запоминается (getPorts находит его сам).
+  const ours = (u) => { try { return ALLOWED_HOSTS.includes(new URL(u).hostname); } catch { return false; } };
+  ses.setPermissionCheckHandler((_wc, perm, origin) => perm === 'serial' ? ours(origin) : true);
+  ses.setDevicePermissionHandler((d) => d.deviceType === 'serial' && ours(d.origin));
+  // В Electron нет окна выбора порта: ищем Posnet сами. Один USB/COM-порт — берём его; «Posnet» в названии — его;
+  // несколько — спрашиваем коротким окном; ни одного — сообщение.
+  ses.on('select-serial-port', (event, ports, _wc, callback) => {
+    event.preventDefault();
+    const list = ports.filter(p => !/bluetooth/i.test(`${p.displayName || ''} ${p.portName || ''}`));
+    const named = list.find(p => /posnet/i.test(`${p.displayName || ''} ${p.portName || ''}`));
+    if (named) return callback(named.portId);
+    if (list.length === 1) return callback(list[0].portId);
+    if (!list.length) { toast(T().noPort); return callback(''); }
+    const labels = list.map(p => [p.portName, p.displayName].filter(Boolean).join(' — ') || p.portId);
+    dialog.showMessageBox(win, { type: 'question', message: T().pick, buttons: [...labels, T().cancel], cancelId: labels.length, noLink: true })
+      .then(r => callback(r.response < list.length ? list[r.response].portId : ''))
+      .catch(() => callback(''));
   });
   createWindow();
   setupUpdater();
