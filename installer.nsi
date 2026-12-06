@@ -1,0 +1,77 @@
+Unicode true
+!include "MUI2.nsh"
+
+!define APPNAME "Florytm"
+!ifndef VERSION
+  !define VERSION "1.0.2"
+!endif
+!ifndef VERNUM
+  !define VERNUM "1.0.2.0"
+!endif
+!define PUBLISHER "Florytm"
+!define UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Florytm"
+
+Name "${APPNAME}"
+OutFile "dist\Florytm-Setup.exe"
+InstallDir "$LOCALAPPDATA\Programs\Florytm"
+InstallDirRegKey HKCU "Software\Florytm" "InstallDir"
+RequestExecutionLevel user
+SetCompressor /SOLID lzma
+BrandingText "Florytm ${VERSION}"
+
+VIProductVersion "${VERNUM}"
+VIAddVersionKey /LANG=1049 "ProductName" "Florytm"
+VIAddVersionKey /LANG=1049 "FileDescription" "Установка Florytm"
+VIAddVersionKey /LANG=1049 "CompanyName" "Florytm"
+VIAddVersionKey /LANG=1049 "FileVersion" "${VERSION}"
+VIAddVersionKey /LANG=1049 "ProductVersion" "${VERSION}"
+VIAddVersionKey /LANG=1049 "LegalCopyright" "Florytm"
+
+!define MUI_ICON "build\icon.ico"
+!define MUI_UNICON "build\icon.ico"
+!define MUI_ABORTWARNING
+!define MUI_FINISHPAGE_RUN "$INSTDIR\Florytm.exe"
+!define MUI_FINISHPAGE_RUN_TEXT "Запустить Florytm"
+
+!insertmacro MUI_PAGE_WELCOME
+!insertmacro MUI_PAGE_DIRECTORY
+!insertmacro MUI_PAGE_INSTFILES
+!insertmacro MUI_PAGE_FINISH
+!insertmacro MUI_UNPAGE_CONFIRM
+!insertmacro MUI_UNPAGE_INSTFILES
+!insertmacro MUI_LANGUAGE "Russian"
+
+Section "Florytm" SecMain
+  ; Закрыть запущенную копию перед обновлением
+  nsExec::Exec 'taskkill /IM Florytm.exe /F'
+  SetOutPath "$INSTDIR"
+  File /r "dist\win-unpacked\*.*"
+  File "build\icon.ico"
+
+  CreateShortcut "$DESKTOP\Florytm.lnk" "$INSTDIR\Florytm.exe" "" "$INSTDIR\icon.ico" 0
+  CreateShortcut "$SMPROGRAMS\Florytm.lnk" "$INSTDIR\Florytm.exe" "" "$INSTDIR\icon.ico" 0
+
+  WriteRegStr HKCU "Software\Florytm" "InstallDir" "$INSTDIR"
+  WriteRegStr HKCU "${UNINSTKEY}" "DisplayName" "Florytm"
+  WriteRegStr HKCU "${UNINSTKEY}" "DisplayVersion" "${VERSION}"
+  WriteRegStr HKCU "${UNINSTKEY}" "Publisher" "${PUBLISHER}"
+  WriteRegStr HKCU "${UNINSTKEY}" "DisplayIcon" "$INSTDIR\icon.ico"
+  WriteRegStr HKCU "${UNINSTKEY}" "InstallLocation" "$INSTDIR"
+  WriteRegStr HKCU "${UNINSTKEY}" "URLInfoAbout" "https://florytm.pl"
+  WriteRegStr HKCU "${UNINSTKEY}" "UninstallString" '"$INSTDIR\Uninstall Florytm.exe"'
+  WriteRegDWORD HKCU "${UNINSTKEY}" "NoModify" 1
+  WriteRegDWORD HKCU "${UNINSTKEY}" "NoRepair" 1
+  WriteUninstaller "$INSTDIR\Uninstall Florytm.exe"
+  ; Тихое обновление из программы: после установки снова запустить Florytm
+  IfSilent 0 +2
+    Exec '"$INSTDIR\Florytm.exe"'
+SectionEnd
+
+Section "Uninstall"
+  nsExec::Exec 'taskkill /IM Florytm.exe /F'
+  Delete "$DESKTOP\Florytm.lnk"
+  Delete "$SMPROGRAMS\Florytm.lnk"
+  RMDir /r "$INSTDIR"
+  DeleteRegKey HKCU "${UNINSTKEY}"
+  DeleteRegKey HKCU "Software\Florytm"
+SectionEnd
