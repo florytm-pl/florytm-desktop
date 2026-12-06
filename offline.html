@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Florytm — нет связи</title>
+<style>
+  html,body{height:100%;margin:0}
+  body{display:flex;align-items:center;justify-content:center;background:#f8fafc;font-family:Segoe UI,Arial,sans-serif;color:#1f2a1a}
+  .card{background:#fff;border:1px solid #e5e7eb;border-radius:16px;padding:40px 48px;text-align:center;max-width:440px}
+  .logo{width:72px;height:72px;border-radius:16px;background:#e5ebd3;display:flex;align-items:center;justify-content:center;margin:0 auto 20px}
+  h1{font-size:22px;margin:0 0 10px}
+  p{color:#5b6472;line-height:1.5;margin:0 0 24px}
+  button{background:#1d4ed8;color:#fff;border:0;border-radius:10px;padding:12px 28px;font-size:16px;cursor:pointer}
+  small{display:block;margin-top:16px;color:#9aa1ab}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="logo">
+    <svg width="40" height="40" viewBox="0 0 512 512"><rect x="246" y="152" width="20" height="224" rx="10" fill="#3a4d23"/>
+      <path d="M182 136c40 0 70 30 74 64-40 0-70-30-74-64z" fill="#6b8a3a"/><path d="M330 192c-4 34-34 64-74 64 4-34 34-64 74-64z" fill="#6b8a3a"/>
+      <path d="M182 246c40 0 70 30 74 64-40 0-70-30-74-64z" fill="#6b8a3a"/></svg>
+  </div>
+  <h1>Нет связи с Florytm</h1>
+  <p>Проверьте интернет. Как только связь появится, нажмите «Повторить» — программа откроется на том же месте.</p>
+  <button id="r">Повторить</button>
+  <small>Повтор автоматически каждые 15 секунд</small>
+</div>
+<script>
+  const url = new URLSearchParams(location.search).get('url') || 'https://app.florytm.pl/';
+  const go = () => { location.href = url; };
+  document.getElementById('r').onclick = go;
+  setInterval(() => { if (navigator.onLine) go(); }, 15000);
+  window.addEventListener('online', go);
+</script>
+</body>
+</html>
