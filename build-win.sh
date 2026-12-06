@@ -9,9 +9,9 @@ mkdir -p build
 npx electron-builder --win dir --x64 -c.win.signAndEditExecutable=false --publish never
 [ -f build/icon.ico ] || npx png-to-ico build/icon.png > build/icon.ico
 npx resedit --in dist/win-unpacked/Florytm.exe --out dist/win-unpacked/Florytm.exe \
-  --icon 1,build/icon.ico --product-name "Florytm" --file-description "Florytm — учёт цветочного магазина" \
+  --icon 1,build/icon.ico --product-name "Florytm" --file-description "Florytm — program dla kwiaciarni" \
   --company-name "Florytm" --product-version "$VER.0" --file-version "$VER.0" \
-  --original-filename Florytm.exe --internal-name Florytm --lang 1049
+  --original-filename Florytm.exe --internal-name Florytm --lang 1045
 makensis -V2 -DVERSION="$VER" -DVERNUM="$VER.0" installer.nsi
 EXE="Florytm-Setup.exe"
 SHA=$(openssl dgst -sha512 -binary "dist/$EXE" | base64 -w0)

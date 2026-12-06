@@ -20,18 +20,18 @@ SetCompressor /SOLID lzma
 BrandingText "Florytm ${VERSION}"
 
 VIProductVersion "${VERNUM}"
-VIAddVersionKey /LANG=1049 "ProductName" "Florytm"
-VIAddVersionKey /LANG=1049 "FileDescription" "Установка Florytm"
-VIAddVersionKey /LANG=1049 "CompanyName" "Florytm"
-VIAddVersionKey /LANG=1049 "FileVersion" "${VERSION}"
-VIAddVersionKey /LANG=1049 "ProductVersion" "${VERSION}"
-VIAddVersionKey /LANG=1049 "LegalCopyright" "Florytm"
+VIAddVersionKey /LANG=1045 "ProductName" "Florytm"
+VIAddVersionKey /LANG=1045 "FileDescription" "Instalator Florytm"
+VIAddVersionKey /LANG=1045 "CompanyName" "Florytm"
+VIAddVersionKey /LANG=1045 "FileVersion" "${VERSION}"
+VIAddVersionKey /LANG=1045 "ProductVersion" "${VERSION}"
+VIAddVersionKey /LANG=1045 "LegalCopyright" "Florytm"
 
 !define MUI_ICON "build\icon.ico"
 !define MUI_UNICON "build\icon.ico"
 !define MUI_ABORTWARNING
 !define MUI_FINISHPAGE_RUN "$INSTDIR\Florytm.exe"
-!define MUI_FINISHPAGE_RUN_TEXT "Запустить Florytm"
+!define MUI_FINISHPAGE_RUN_TEXT "$(RunText)"
 
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_DIRECTORY
@@ -39,7 +39,20 @@ VIAddVersionKey /LANG=1049 "LegalCopyright" "Florytm"
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
+; Языки установщика: польский (по умолчанию), украинский, английский, русский — окно выбора при запуске.
+!define MUI_LANGDLL_ALLLANGUAGES
+!insertmacro MUI_LANGUAGE "Polish"
+!insertmacro MUI_LANGUAGE "Ukrainian"
+!insertmacro MUI_LANGUAGE "English"
 !insertmacro MUI_LANGUAGE "Russian"
+LangString RunText ${LANG_POLISH} "Uruchom Florytm"
+LangString RunText ${LANG_UKRAINIAN} "Запустити Florytm"
+LangString RunText ${LANG_ENGLISH} "Run Florytm"
+LangString RunText ${LANG_RUSSIAN} "Запустить Florytm"
+
+Function .onInit
+  !insertmacro MUI_LANGDLL_DISPLAY
+FunctionEnd
 
 Section "Florytm" SecMain
   ; Закрыть запущенную копию перед обновлением

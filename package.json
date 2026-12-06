@@ -1,8 +1,8 @@
 {
   "name": "florytm-desktop",
   "productName": "Florytm",
-  "version": "1.0.2",
-  "description": "Florytm — учёт цветочного магазина",
+  "version": "1.0.3",
+  "description": "Florytm — program dla kwiaciarni",
   "main": "main.js",
   "author": "Florytm",
   "homepage": "https://florytm.pl",
@@ -37,11 +37,12 @@
       "shortcutName": "Florytm",
       "runAfterFinish": true,
       "installerLanguages": [
-        "ru_RU",
         "pl_PL",
-        "en_US"
+        "uk_UA",
+        "en_US",
+        "ru_RU"
       ],
-      "language": "1049"
+      "language": "1045"
     },
     "mac": {
       "target": [
