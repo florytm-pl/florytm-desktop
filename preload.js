@@ -1,0 +1,11 @@
+// Мост для сетевого Posnet (LAN / Wi-Fi): браузер не умеет TCP, программа для компьютера — умеет.
+// Доступен только страницам Florytm; соединения — только в локальную сеть (проверяет main.js).
+const { contextBridge, ipcRenderer } = require('electron');
+const OK = ['app.florytm.pl', 'florytm.pl', 'staging.florytm.pages.dev'];
+if (OK.includes(location.hostname)) {
+  contextBridge.exposeInMainWorld('florytmDesktop', {
+    posnetOpen: (host, port) => ipcRenderer.invoke('posnet:open', String(host), Number(port)),
+    posnetExchange: (id, bytes, ms) => ipcRenderer.invoke('posnet:x', id, Array.from(bytes), Number(ms)),
+    posnetClose: (id) => ipcRenderer.invoke('posnet:close', id),
+  });
+}
