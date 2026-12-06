@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Florytm</title>
+<style>
+  html,body{margin:0;height:100%;background:#ffffff;overflow:hidden}
+  .bar{height:32px;display:flex;align-items:center;gap:8px;padding:0 12px;box-sizing:border-box;
+       border-bottom:1px solid #eef0f3;-webkit-app-region:drag;user-select:none;
+       font:12px "Segoe UI",-apple-system,Arial,sans-serif;color:#475569}
+  .mac .bar{padding-left:84px}
+  svg{flex:none}
+</style>
+</head>
+<body>
+<div class="bar">
+  <svg width="16" height="16" viewBox="0 0 512 512"><rect width="512" height="512" rx="110" fill="#e5ebd3"/>
+    <rect x="246" y="152" width="20" height="224" rx="10" fill="#3a4d23"/>
+    <path d="M182 136c40 0 70 30 74 64-40 0-70-30-74-64z" fill="#6b8a3a"/>
+    <path d="M330 192c-4 34-34 64-74 64 4-34 34-64 74-64z" fill="#6b8a3a"/>
+    <path d="M182 246c40 0 70 30 74 64-40 0-70-30-74-64z" fill="#6b8a3a"/></svg>
+  <span>Florytm</span>
+</div>
+<script>if (new URLSearchParams(location.search).get('mac') === '1') document.documentElement.classList.add('mac');</script>
+</body>
+</html>
