@@ -11,6 +11,11 @@ on:
   release:
     types: [published]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Тег уже опубликованного выпуска, к которому приложить файлы (например v1.0.5); пусто — только пробная сборка'
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -51,20 +56,35 @@ jobs:
           name: mac
           path: dist/Florytm-Mac-*.dmg
 
+  # Windows прикладывается сразу, не дожидаясь Mac: у GitHub бывают очереди на macOS (12.2026 — «capacity constraints»).
   publish:
-    needs: [windows, mac]
+    needs: [windows]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
-        with: { path: out, merge-multiple: true }
+        with: { name: windows, path: out }
       - run: ls -la out
-      - name: Приложить файлы к выпуску
-        if: github.event_name == 'release'
+      - name: Приложить Windows к выпуску
+        if: github.event_name == 'release' || inputs.tag != ''
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.event.release.tag_name }}
+          tag_name: ${{ github.event.release.tag_name || inputs.tag }}
           files: |
             out/Florytm-Setup.exe
             out/latest.yml
+
+  publish-mac:
+    needs: [mac]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: mac, path: out }
+      - run: ls -la out
+      - name: Приложить Mac к выпуску
+        if: github.event_name == 'release' || inputs.tag != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.release.tag_name || inputs.tag }}
+          files: |
             out/Florytm-Mac-AppleSilicon.dmg
             out/Florytm-Mac-Intel.dmg
