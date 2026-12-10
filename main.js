@@ -73,12 +73,22 @@ function saveState() {
 
 function isAllowed(url) { try { return ALLOWED_HOSTS.includes(new URL(url).hostname); } catch { return false; } }
 
+// Масштаб экранов на этом компьютере: по умолчанию 100% (как у других программ Windows);
+// свой (70–150%) выбирается в программе (Настройки → Кассы и устройства → «Этот компьютер») или Ctrl +/−, Ctrl+0 — снова 100%.
+function zoomFor() { const z = loadState().zoom; return typeof z === 'number' && z >= 0.7 && z <= 1.5 ? z : 1; }
+function applyZoom() {
+  if (!view) return;
+  const wc = view.webContents, f = zoomFor();
+  if (Math.abs(wc.getZoomFactor() - f) > 0.005) wc.setZoomFactor(f);
+}
+
 // Программа занимает всё окно под светлой полосой; на весь экран (F11) — полосы нет.
 function layout() {
   if (!win || !view) return;
   const { width, height } = win.getContentBounds();
   const top = win.isFullScreen() ? 0 : BAR;
   view.setBounds({ x: 0, y: top, width, height: Math.max(0, height - top) });
+  applyZoom();
 }
 
 function showOffline() {
@@ -130,6 +140,7 @@ function createWindow() {
   wc.loadURL(APP_URL);
   // Запоминаем язык, выбранный в программе, — на нём экран «Нет связи» и сообщения окна.
   wc.on('did-finish-load', () => {
+    applyZoom();
     if (!isAllowed(wc.getURL())) return;
     wc.executeJavaScript("localStorage.getItem('florytm-lang')").then(l => {
       if (['pl', 'uk', 'en', 'ru'].includes(l) && loadState().lang !== l) writeState({ ...loadState(), lang: l });
@@ -158,9 +169,9 @@ function createWindow() {
     const k = input.key, c = input.control || input.meta;
     if (k === 'F11') { win.setFullScreen(!win.isFullScreen()); e.preventDefault(); }
     else if (k === 'F5' || (c && !input.shift && k.toLowerCase() === 'r')) { wc.reload(); e.preventDefault(); }
-    else if (c && (k === '=' || k === '+')) { wc.setZoomLevel(wc.getZoomLevel() + 0.5); e.preventDefault(); }
-    else if (c && k === '-') { wc.setZoomLevel(wc.getZoomLevel() - 0.5); e.preventDefault(); }
-    else if (c && k === '0') { wc.setZoomLevel(0); e.preventDefault(); }
+    else if (c && (k === '=' || k === '+')) { setZoom(Math.min(1.5, Math.round((wc.getZoomFactor() + 0.1) * 10) / 10)); e.preventDefault(); }
+    else if (c && k === '-') { setZoom(Math.max(0.7, Math.round((wc.getZoomFactor() - 0.1) * 10) / 10)); e.preventDefault(); }
+    else if (c && k === '0') { setZoom(null); e.preventDefault(); }
     // Ctrl+Shift+T — рабочая / тестовая версия: только у разработчика (запуск с --dev).
     else if (DEV && c && input.shift && k.toLowerCase() === 't') {
       const s = loadState(); s.test = !s.test; writeState(s);
@@ -249,6 +260,15 @@ ipcMain.handle('posnet:close', guard((id) => posnetNet.close(id)));
 // ---------- Окно и автозапуск (кнопки в программе: «Свернуть», «Запускать вместе с компьютером») ----------
 function setAutostart(on) { writeState({ ...loadState(), autostart: !!on }); app.setLoginItemSettings({ openAtLogin: !!on }); return !!on; }
 ipcMain.handle('win:min', guard(() => { if (win) win.minimize(); }));
+// 1.0.7: масштаб экранов (null — 100%)
+function setZoom(z) {
+  const v = typeof z === 'number' && z >= 0.7 && z <= 1.5 ? Math.round(z * 100) / 100 : null;
+  writeState({ ...loadState(), zoom: v }); applyZoom();
+  return zoomInfo();
+}
+function zoomInfo() { return { zoom: zoomFor() }; }
+ipcMain.handle('zoom:get', guard(() => zoomInfo()));
+ipcMain.handle('zoom:set', guard((z) => setZoom(z)));
 // Обновление программы: состояние для полоски «Готова новая версия» и кнопка «Обновить сейчас».
 ipcMain.handle('upd:status', guard(() => ({ current: app.getVersion(), ready: updateReady, version: updateVersion, auto: !!updater })));
 ipcMain.handle('upd:now', guard(() => installNow()));

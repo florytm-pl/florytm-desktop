@@ -15,5 +15,8 @@ if (OK.includes(location.hostname)) {
     // 1.0.6: обновление программы
     updateStatus: () => ipcRenderer.invoke('upd:status'),
     updateNow: () => ipcRenderer.invoke('upd:now'),
+    // 1.0.7: масштаб экранов на этом компьютере (1 = 100%)
+    zoomGet: () => ipcRenderer.invoke('zoom:get'),
+    zoomSet: (z) => ipcRenderer.invoke('zoom:set', z == null ? null : Number(z)),
   });
 }
