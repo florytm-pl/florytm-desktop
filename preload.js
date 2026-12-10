@@ -7,5 +7,10 @@ if (OK.includes(location.hostname)) {
     posnetOpen: (host, port) => ipcRenderer.invoke('posnet:open', String(host), Number(port)),
     posnetExchange: (id, bytes, ms) => ipcRenderer.invoke('posnet:x', id, Array.from(bytes), Number(ms)),
     posnetClose: (id) => ipcRenderer.invoke('posnet:close', id),
+    // 1.0.5: окно и автозапуск
+    windowMinimize: () => ipcRenderer.invoke('win:min'),
+    autostartGet: () => ipcRenderer.invoke('auto:get'),
+    autostartSet: (on) => ipcRenderer.invoke('auto:set', !!on),
+    serialKind: (k) => ipcRenderer.invoke('serial:kind', String(k)),
   });
 }
