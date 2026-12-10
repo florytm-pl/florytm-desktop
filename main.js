@@ -27,6 +27,7 @@ const TXT = {
     noNet: 'Nie udało się sprawdzić aktualizacji — brak połączenia', test: 'Wersja testowa Florytm', prod: 'Wersja produkcyjna Florytm',
     help: 'Otwieram stronę RustDesk: pobierz i uruchom program, a potem podaj wsparciu Florytm swój ID.',
     noPort: 'Nie widzę drukarki fiskalnej na USB/COM. Sprawdź, czy Posnet jest włączony i podłączony kablem (i czy jest sterownik USB).',
+    pickOther: 'Wybierz port drukarki (paragonów / etykiet)', noPortOther: 'Nie widzę drukarki na USB/COM/Bluetooth. Sprawdź, czy jest włączona i widoczna w Windows jako port COM.',
     pick: 'Wybierz port drukarki fiskalnej Posnet', ok: 'Połącz', cancel: 'Anuluj' },
   uk: { autoOn: 'Florytm запускатиметься разом із комп’ютером', autoOff: 'Автозапуск Florytm вимкнено',
     upd: v => `Завантажено оновлення Florytm ${v}. Воно встановиться під час наступного закриття програми.`,
@@ -35,6 +36,7 @@ const TXT = {
     noNet: 'Не вдалося перевірити оновлення — немає зв’язку', test: 'Тестова версія Florytm', prod: 'Робоча версія Florytm',
     help: 'Відкриваю сторінку RustDesk: завантажте й запустіть програму, потім продиктуйте підтримці Florytm свій ID.',
     noPort: 'Не бачу фіскального принтера на USB/COM. Перевірте, що Posnet увімкнений і підключений кабелем (і встановлено драйвер USB).',
+    pickOther: 'Виберіть порт принтера (чекового / етикеток)', noPortOther: 'Не бачу принтера на USB/COM/Bluetooth. Перевірте, що він увімкнений і видно у Windows як COM-порт.',
     pick: 'Виберіть порт фіскального принтера Posnet', ok: 'Підключити', cancel: 'Скасувати' },
   en: { autoOn: 'Florytm will start together with the computer', autoOff: 'Florytm autostart turned off',
     upd: v => `Florytm update ${v} downloaded. It will be installed the next time the program is closed.`,
@@ -43,6 +45,7 @@ const TXT = {
     noNet: 'Could not check for updates — no connection', test: 'Florytm test version', prod: 'Florytm production version',
     help: 'Opening the RustDesk page: download and run the program, then tell Florytm support your ID.',
     noPort: 'No fiscal printer found on USB/COM. Check that the Posnet is on and connected by cable (and the USB driver is installed).',
+    pickOther: 'Choose the printer port (receipt / label printer)', noPortOther: 'No printer found on USB/COM/Bluetooth. Check that it is on and visible in Windows as a COM port.',
     pick: 'Choose the Posnet fiscal printer port', ok: 'Connect', cancel: 'Cancel' },
   ru: { autoOn: 'Florytm будет запускаться вместе с компьютером', autoOff: 'Автозапуск Florytm выключен',
     upd: v => `Загружено обновление Florytm ${v}. Оно установится при следующем закрытии программы.`,
@@ -51,6 +54,7 @@ const TXT = {
     noNet: 'Не удалось проверить обновления — нет связи', test: 'Тестовая версия Florytm', prod: 'Рабочая версия Florytm',
     help: 'Открываю страницу RustDesk: скачайте и запустите программу, потом продиктуйте поддержке Florytm свой ID.',
     noPort: 'Не вижу фискального принтера на USB/COM. Проверьте, что Posnet включён и подключён кабелем (и установлен драйвер USB).',
+    pickOther: 'Выберите порт принтера (чекового / этикеток)', noPortOther: 'Не вижу принтера на USB/COM/Bluetooth. Проверьте, что он включён и виден в Windows как COM-порт.',
     pick: 'Выберите порт фискального принтера Posnet', ok: 'Подключить', cancel: 'Отмена' },
 };
 const T = () => TXT[loadState().lang] || TXT.pl;
@@ -63,7 +67,7 @@ const stateFile = () => path.join(app.getPath('userData'), 'window.json');
 function loadState() { try { return JSON.parse(fs.readFileSync(stateFile(), 'utf8')); } catch { return {}; } }
 function writeState(s) { try { fs.writeFileSync(stateFile(), JSON.stringify(s)); } catch { /* не критично */ } }
 function saveState() {
-  if (!win) return;
+  if (!win || win.isMinimized()) return;
   writeState({ ...loadState(), bounds: win.getNormalBounds(), maximized: win.isMaximized(), fullscreen: win.isFullScreen() });
 }
 
@@ -90,7 +94,8 @@ function toast(text) {
 function createWindow() {
   const st = loadState();
   if (!process.env.FLORYTM_URL && st.test && DEV) APP_URL = TEST_URL;
-  app.setLoginItemSettings({ openAtLogin: !!st.autostart });
+  // Автозапуск вместе с компьютером — по умолчанию включён; выключается в программе (Настройки → Кассы и устройства).
+  app.setLoginItemSettings({ openAtLogin: st.autostart !== false });
 
   win = new BrowserWindow({
     title: 'Florytm',
@@ -118,7 +123,8 @@ function createWindow() {
   wc.setUserAgent(`${wc.getUserAgent()} FlorytmDesktop/${app.getVersion()}`);
 
   if (st.maximized !== false) win.maximize();
-  if (st.fullscreen) win.setFullScreen(true);
+  // На весь экран по умолчанию (касса на моноблоке). F11 — окно / весь экран, выбор запоминается.
+  if (st.fullscreen !== false) win.setFullScreen(true);
   win.once('ready-to-show', () => { layout(); win.show(); wc.focus(); });
 
   wc.loadURL(APP_URL);
@@ -163,16 +169,17 @@ function createWindow() {
     else if (k === 'F1' || (c && input.shift && k.toLowerCase() === 'h')) { remoteHelp(); e.preventDefault(); }
     // Ctrl+Shift+A — запускать Florytm вместе с компьютером (вкл./выкл.).
     else if (c && input.shift && k.toLowerCase() === 'a') {
-      const s = loadState(); s.autostart = !s.autostart; writeState(s);
-      app.setLoginItemSettings({ openAtLogin: s.autostart });
-      toast(s.autostart ? T().autoOn : T().autoOff);
+      const on = setAutostart(loadState().autostart === false);
+      toast(on ? T().autoOn : T().autoOff);
       e.preventDefault();
     }
     // Ctrl+Shift+U — проверить обновление программы сейчас.
     else if (c && input.shift && k.toLowerCase() === 'u') { checkUpdates(true); e.preventDefault(); }
   });
 
-  ['resize', 'maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen'].forEach(ev => win.on(ev, () => { layout(); saveState(); }));
+  ['resize', 'maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen'].forEach(ev => win.on(ev, () => { layout(); if (!win.isMinimized()) saveState(); }));
+  // Свернули из полного экрана — с панели задач окно возвращается снова на весь экран.
+  win.on('restore', () => { if (loadState().fullscreen !== false && !win.isFullScreen()) win.setFullScreen(true); });
   win.on('move', saveState);
   win.on('close', saveState);
 }
@@ -217,6 +224,15 @@ ipcMain.handle('posnet:open', guard((host, port) => posnetNet.open(host, port)))
 ipcMain.handle('posnet:x', guard((id, bytes, ms) => posnetNet.exchange(id, bytes, ms)));
 ipcMain.handle('posnet:close', guard((id) => posnetNet.close(id)));
 
+// ---------- Окно и автозапуск (кнопки в программе: «Свернуть», «Запускать вместе с компьютером») ----------
+function setAutostart(on) { writeState({ ...loadState(), autostart: !!on }); app.setLoginItemSettings({ openAtLogin: !!on }); return !!on; }
+ipcMain.handle('win:min', guard(() => { if (win) win.minimize(); }));
+ipcMain.handle('auto:get', guard(() => loadState().autostart !== false));
+ipcMain.handle('auto:set', guard((on) => setAutostart(!!on)));
+// Какое устройство подключают: 'fiscal' — Posnet (ищем сами), 'other' — чековый принтер и т. п. (без Posnet, при нескольких — выбор).
+let portKind = 'fiscal';
+ipcMain.handle('serial:kind', guard((k) => { portKind = k === 'other' ? 'other' : 'fiscal'; }));
+
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
 
 app.whenReady().then(() => {
@@ -233,13 +249,17 @@ app.whenReady().then(() => {
   // несколько — спрашиваем коротким окном; ни одного — сообщение.
   ses.on('select-serial-port', (event, ports, _wc, callback) => {
     event.preventDefault();
-    const list = ports.filter(p => !/bluetooth/i.test(`${p.displayName || ''} ${p.portName || ''}`));
-    const named = list.find(p => /posnet/i.test(`${p.displayName || ''} ${p.portName || ''}`));
+    const kind = portKind; portKind = 'fiscal';
+    const nm = (p) => `${p.displayName || ''} ${p.portName || ''}`;
+    // Posnet — только кабель; чековый принтер может быть и по Bluetooth (виртуальный COM)
+    const list = kind === 'other' ? ports.filter(p => !/posnet/i.test(nm(p))) : ports.filter(p => !/bluetooth/i.test(nm(p)));
+    const named = kind === 'fiscal' && list.find(p => /posnet/i.test(nm(p)));
     if (named) return callback(named.portId);
-    if (list.length === 1) return callback(list[0].portId);
-    if (!list.length) { toast(T().noPort); return callback(''); }
+    // чековый принтер — всегда спрашиваем: порт Posnet может называться просто «USB Serial Device»
+    if (kind === 'fiscal' && list.length === 1) return callback(list[0].portId);
+    if (!list.length) { toast(kind === 'other' ? T().noPortOther : T().noPort); return callback(''); }
     const labels = list.map(p => [p.portName, p.displayName].filter(Boolean).join(' — ') || p.portId);
-    dialog.showMessageBox(win, { type: 'question', message: T().pick, buttons: [...labels, T().cancel], cancelId: labels.length, noLink: true })
+    dialog.showMessageBox(win, { type: 'question', message: kind === 'other' ? T().pickOther : T().pick, buttons: [...labels, T().cancel], cancelId: labels.length, noLink: true })
       .then(r => callback(r.response < list.length ? list[r.response].portId : ''))
       .catch(() => callback(''));
   });
