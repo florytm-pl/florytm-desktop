@@ -212,7 +212,7 @@ function setupUpdater() {
     });
     updater.on('error', () => { /* нет связи или ещё нет выпусков — не мешаем работе */ });
     setTimeout(() => checkUpdates(false), 15000);
-    setInterval(() => checkUpdates(false), 4 * 60 * 60 * 1000);
+    setInterval(() => checkUpdates(false), 60 * 60 * 1000);
     // Ночью (3:00–4:59) скачанное обновление ставится само, если кассой не пользуются:
     // открыт экран PIN или 30 минут никто не касался. Днём продажи не прерываются.
     setInterval(nightInstall, 10 * 60 * 1000);
