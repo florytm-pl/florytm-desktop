@@ -12,5 +12,8 @@ if (OK.includes(location.hostname)) {
     autostartGet: () => ipcRenderer.invoke('auto:get'),
     autostartSet: (on) => ipcRenderer.invoke('auto:set', !!on),
     serialKind: (k) => ipcRenderer.invoke('serial:kind', String(k)),
+    // 1.0.6: обновление программы
+    updateStatus: () => ipcRenderer.invoke('upd:status'),
+    updateNow: () => ipcRenderer.invoke('upd:now'),
   });
 }

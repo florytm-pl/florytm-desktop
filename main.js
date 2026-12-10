@@ -153,6 +153,7 @@ function createWindow() {
   });
 
   wc.on('before-input-event', (e, input) => {
+    lastInput = Date.now();
     if (input.type !== 'keyDown') return;
     const k = input.key, c = input.control || input.meta;
     if (k === 'F11') { win.setFullScreen(!win.isFullScreen()); e.preventDefault(); }
@@ -185,7 +186,7 @@ function createWindow() {
 }
 
 // ---------- Автообновление оболочки (только Windows) ----------
-let updater = null, updateReady = false;
+let updater = null, updateReady = false, updateVersion = null, lastInput = Date.now();
 function setupUpdater() {
   if (process.platform !== 'win32' || !app.isPackaged) return;
   try {
@@ -195,13 +196,34 @@ function setupUpdater() {
     updater.autoDownload = true;
     updater.autoInstallOnAppQuit = true; // ставится тихо, когда программу закрывают
     updater.on('update-downloaded', (info) => {
-      updateReady = true;
+      updateReady = true; updateVersion = info.version;
       toast(T().upd(info.version));
     });
     updater.on('error', () => { /* нет связи или ещё нет выпусков — не мешаем работе */ });
     setTimeout(() => checkUpdates(false), 15000);
     setInterval(() => checkUpdates(false), 4 * 60 * 60 * 1000);
+    // Ночью (3:00–4:59) скачанное обновление ставится само, если кассой не пользуются:
+    // открыт экран PIN или 30 минут никто не касался. Днём продажи не прерываются.
+    setInterval(nightInstall, 10 * 60 * 1000);
   } catch { updater = null; }
+}
+function installNow() {
+  if (!updater || !updateReady) return false;
+  saveState();
+  setImmediate(() => updater.quitAndInstall(true, true)); // тихо и сразу открыть снова
+  return true;
+}
+async function nightInstall() {
+  if (!updateReady || !view) return;
+  const h = new Date().getHours();
+  if (h < 3 || h > 4) return;
+  // страница Florytm помнит последнее касание (window.__flLast); старые страницы — по клавиатуре
+  let locked = false, idle = Date.now() - lastInput;
+  try {
+    const r = await view.webContents.executeJavaScript("[!!document.querySelector('.lockpage'), Date.now() - (window.__flLast || 0)]");
+    locked = !!r[0]; if (r[1] < idle) idle = r[1];
+  } catch { /* страница не отвечает */ }
+  if (locked || idle > 30 * 60 * 1000) installNow();
 }
 function checkUpdates(manual) {
   if (!updater) { if (manual) toast(T().updWin); return; }
@@ -227,6 +249,9 @@ ipcMain.handle('posnet:close', guard((id) => posnetNet.close(id)));
 // ---------- Окно и автозапуск (кнопки в программе: «Свернуть», «Запускать вместе с компьютером») ----------
 function setAutostart(on) { writeState({ ...loadState(), autostart: !!on }); app.setLoginItemSettings({ openAtLogin: !!on }); return !!on; }
 ipcMain.handle('win:min', guard(() => { if (win) win.minimize(); }));
+// Обновление программы: состояние для полоски «Готова новая версия» и кнопка «Обновить сейчас».
+ipcMain.handle('upd:status', guard(() => ({ current: app.getVersion(), ready: updateReady, version: updateVersion, auto: !!updater })));
+ipcMain.handle('upd:now', guard(() => installNow()));
 ipcMain.handle('auto:get', guard(() => loadState().autostart !== false));
 ipcMain.handle('auto:set', guard((on) => setAutostart(!!on)));
 // Какое устройство подключают: 'fiscal' — Posnet (ищем сами), 'other' — чековый принтер и т. п. (без Posnet, при нескольких — выбор).
