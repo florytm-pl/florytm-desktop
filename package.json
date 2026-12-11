@@ -1,7 +1,7 @@
 {
   "name": "florytm-desktop",
   "productName": "Florytm",
-  "version": "1.0.8",
+  "version": "1.0.9",
   "description": "Florytm — program dla kwiaciarni",
   "main": "main.js",
   "author": "Florytm",
