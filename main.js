@@ -91,6 +91,19 @@ function layout() {
   applyZoom();
 }
 
+// Начисто: выбросить сохранённую копию программы (служебный файл и его кэш, кэш браузера) и загрузить заново.
+// Вход, язык и настройки (localStorage) остаются. Нужна, когда после обновления окно открыло неполную старую копию.
+let hardTimes = [];
+async function hardReload(why) {
+  if (!view) return;
+  const wc = view.webContents;
+  try {
+    await wc.session.clearStorageData({ storages: ['serviceworkers', 'cachestorage'] });
+    await wc.session.clearCache();
+  } catch { /* перезагрузим и так */ }
+  wc.loadURL(APP_URL);
+}
+
 function showOffline() {
   view.webContents.loadFile(path.join(__dirname, 'offline.html'), { query: { url: APP_URL, lang: loadState().lang || 'pl' } });
 }
@@ -146,6 +159,22 @@ function createWindow() {
       if (['pl', 'uk', 'en', 'ru'].includes(l) && loadState().lang !== l) writeState({ ...loadState(), lang: l });
     }).catch(() => {});
   });
+  // Пустое окно через 15 с после загрузки (страница не нарисовалась) — начисто, не больше 3 раз за 5 минут.
+  wc.on('did-finish-load', () => {
+    const url = wc.getURL();
+    if (!isAllowed(url)) return;
+    setTimeout(() => {
+      if (wc.isDestroyed() || wc.getURL() !== url) return;
+      wc.executeJavaScript("(function(){var r=document.getElementById('root');return !!r && r.children.length===0})()").then(empty => {
+        if (!empty) return;
+        const now = Date.now(); hardTimes = hardTimes.filter(t => now - t < 300000);
+        if (hardTimes.length >= 3) return;
+        hardTimes.push(now); hardReload('blank');
+      }).catch(() => {});
+    }, 15000);
+  });
+  // Страница упала (процесс окна завершился) — загрузить заново.
+  wc.on('render-process-gone', (_e, d) => { if (d && d.reason !== 'clean-exit') setTimeout(() => { if (!wc.isDestroyed()) wc.reload(); }, 1000); });
   wc.on('page-title-updated', (_e, t) => win.setTitle(t && !t.startsWith('Florytm') ? `Florytm — ${t}` : 'Florytm'));
 
   // Нет интернета или сервер не ответил — понятный экран с кнопкой «Повторить».
@@ -168,6 +197,8 @@ function createWindow() {
     if (input.type !== 'keyDown') return;
     const k = input.key, c = input.control || input.meta;
     if (k === 'F11') { win.setFullScreen(!win.isFullScreen()); e.preventDefault(); }
+    // Ctrl+Shift+R или Ctrl+F5 — начисто (без сохранённой копии программы)
+    else if ((c && input.shift && k.toLowerCase() === 'r') || (c && k === 'F5')) { hardReload('keys'); e.preventDefault(); }
     else if (k === 'F5' || (c && !input.shift && k.toLowerCase() === 'r')) { wc.reload(); e.preventDefault(); }
     else if (c && (k === '=' || k === '+')) { setZoom(Math.min(1.5, Math.round((wc.getZoomFactor() + 0.1) * 10) / 10)); e.preventDefault(); }
     else if (c && k === '-') { setZoom(Math.max(0.7, Math.round((wc.getZoomFactor() - 0.1) * 10) / 10)); e.preventDefault(); }
