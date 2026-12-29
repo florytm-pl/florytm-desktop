@@ -1,5 +1,6 @@
 Unicode true
 !include "MUI2.nsh"
+!include "FileFunc.nsh"
 
 !define APPNAME "Florytm"
 !ifndef VERSION
@@ -57,6 +58,7 @@ FunctionEnd
 Section "Florytm" SecMain
   ; Закрыть запущенную копию перед обновлением
   nsExec::Exec 'taskkill /IM Florytm.exe /F'
+  Sleep 1000 ; файлы закрытой программы освобождаются не сразу
   SetOutPath "$INSTDIR"
   File /r "dist\win-unpacked\*.*"
   File "build\icon.ico"
@@ -75,9 +77,16 @@ Section "Florytm" SecMain
   WriteRegDWORD HKCU "${UNINSTKEY}" "NoModify" 1
   WriteRegDWORD HKCU "${UNINSTKEY}" "NoRepair" 1
   WriteUninstaller "$INSTDIR\Uninstall Florytm.exe"
-  ; Тихое обновление из программы: после установки снова запустить Florytm
-  IfSilent 0 +2
-    Exec '"$INSTDIR\Florytm.exe"'
+  ; Тихое обновление из программы: «Обновить сейчас» и ночью — запустить Florytm снова (--force-run).
+  ; Программу просто закрыли — обновить и не открывать.
+  ${If} ${Silent}
+    ${GetParameters} $R0
+    ClearErrors
+    ${GetOptions} $R0 "--force-run" $R1
+    ${IfNot} ${Errors}
+      Exec '"$INSTDIR\Florytm.exe"'
+    ${EndIf}
+  ${EndIf}
 SectionEnd
 
 Section "Uninstall"
