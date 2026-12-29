@@ -7,6 +7,13 @@ rm -rf dist
 mkdir -p build
 [ -f build/icon.png ] || curl -sfL https://app.florytm.pl/icon-512.png -o build/icon.png
 npx electron-builder --win dir --x64 -c.win.signAndEditExecutable=false --publish never
+# Без этого файла проверка новой версии проходит, а скачивание сразу обрывается (1.0.9 и старее сами не обновлялись).
+cat > dist/win-unpacked/resources/app-update.yml <<EOF
+provider: generic
+url: $(node -p "require('fs').readFileSync('main.js', 'utf8').match(/UPDATE_URL = '([^']+)'/)[1]")
+updaterCacheDirName: florytm-desktop-updater
+EOF
+grep -q '^url: https://github.com/florytm-pl/florytm-desktop/' dist/win-unpacked/resources/app-update.yml
 [ -f build/icon.ico ] || npx png-to-ico build/icon.png > build/icon.ico
 npx resedit --in dist/win-unpacked/Florytm.exe --out dist/win-unpacked/Florytm.exe \
   --icon 1,build/icon.ico --product-name "Florytm" --file-description "Florytm — program dla kwiaciarni" \

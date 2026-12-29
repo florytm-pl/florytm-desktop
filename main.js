@@ -1,5 +1,5 @@
 // Florytm для Windows и Mac: окно программы app.florytm.pl без браузера.
-const { app, BrowserWindow, WebContentsView, shell, Menu, session, dialog, ipcMain } = require('electron');
+const { app, BrowserWindow, WebContentsView, shell, Menu, session, dialog, ipcMain, net, powerMonitor } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -24,7 +24,10 @@ const TXT = {
     upd: v => `Pobrano aktualizację Florytm ${v}. Zainstaluje się przy następnym zamknięciu programu.`,
     updWin: 'Automatyczna aktualizacja działa w zainstalowanym programie dla Windows',
     updReady: 'Aktualizacja już pobrana — zamknij i otwórz Florytm ponownie', latest: v => `Masz najnowszą wersję Florytm ${v}`,
-    noNet: 'Nie udało się sprawdzić aktualizacji — brak połączenia', test: 'Wersja testowa Florytm', prod: 'Wersja produkcyjna Florytm',
+    noNet: 'Nie udało się sprawdzić aktualizacji — brak połączenia', dl: v => `Pobieram Florytm ${v}…`, again: 'Wczytuję Florytm od nowa…',
+    noDl: 'Nie udało się pobrać aktualizacji. Pobierz instalator ze strony florytm.pl',
+    keep: 'Brak połączenia z serwerem. Zapisana kopia programu została — można pracować dalej.',
+    lose: 'Zamknąć Florytm? Niezapisane dane przepadną.', stay: 'Zostań', leave: 'Zamknij bez zapisu', test: 'Wersja testowa Florytm', prod: 'Wersja produkcyjna Florytm',
     help: 'Otwieram stronę RustDesk: pobierz i uruchom program, a potem podaj wsparciu Florytm swój ID.',
     noPort: 'Nie widzę drukarki fiskalnej na USB/COM. Sprawdź, czy Posnet jest włączony i podłączony kablem (i czy jest sterownik USB).',
     pickOther: 'Wybierz port drukarki (paragonów / etykiet)', noPortOther: 'Nie widzę drukarki na USB/COM/Bluetooth. Sprawdź, czy jest włączona i widoczna w Windows jako port COM.',
@@ -33,7 +36,10 @@ const TXT = {
     upd: v => `Завантажено оновлення Florytm ${v}. Воно встановиться під час наступного закриття програми.`,
     updWin: 'Автооновлення працює у встановленій програмі для Windows',
     updReady: 'Оновлення вже завантажено — закрийте й відкрийте Florytm', latest: v => `У вас остання версія Florytm ${v}`,
-    noNet: 'Не вдалося перевірити оновлення — немає зв’язку', test: 'Тестова версія Florytm', prod: 'Робоча версія Florytm',
+    noNet: 'Не вдалося перевірити оновлення — немає зв’язку', dl: v => `Завантажується Florytm ${v}…`, again: 'Florytm завантажується заново…',
+    noDl: 'Не вдалося завантажити оновлення. Завантажте інсталятор із сайту florytm.pl',
+    keep: 'Немає зв’язку із сервером. Збережена копія програми залишилася — можна працювати далі.',
+    lose: 'Закрити Florytm? Незбережене пропаде.', stay: 'Залишитися', leave: 'Закрити без збереження', test: 'Тестова версія Florytm', prod: 'Робоча версія Florytm',
     help: 'Відкриваю сторінку RustDesk: завантажте й запустіть програму, потім продиктуйте підтримці Florytm свій ID.',
     noPort: 'Не бачу фіскального принтера на USB/COM. Перевірте, що Posnet увімкнений і підключений кабелем (і встановлено драйвер USB).',
     pickOther: 'Виберіть порт принтера (чекового / етикеток)', noPortOther: 'Не бачу принтера на USB/COM/Bluetooth. Перевірте, що він увімкнений і видно у Windows як COM-порт.',
@@ -42,7 +48,10 @@ const TXT = {
     upd: v => `Florytm update ${v} downloaded. It will be installed the next time the program is closed.`,
     updWin: 'Automatic updates work in the installed Windows program',
     updReady: 'The update is already downloaded — close and reopen Florytm', latest: v => `You have the latest Florytm version ${v}`,
-    noNet: 'Could not check for updates — no connection', test: 'Florytm test version', prod: 'Florytm production version',
+    noNet: 'Could not check for updates — no connection', dl: v => `Downloading Florytm ${v}…`, again: 'Loading Florytm again…',
+    noDl: 'The update could not be downloaded. Download the installer from florytm.pl',
+    keep: 'No connection to the server. The saved copy of the program was kept — you can go on working.',
+    lose: 'Close Florytm? Unsaved changes will be lost.', stay: 'Stay', leave: 'Close without saving', test: 'Florytm test version', prod: 'Florytm production version',
     help: 'Opening the RustDesk page: download and run the program, then tell Florytm support your ID.',
     noPort: 'No fiscal printer found on USB/COM. Check that the Posnet is on and connected by cable (and the USB driver is installed).',
     pickOther: 'Choose the printer port (receipt / label printer)', noPortOther: 'No printer found on USB/COM/Bluetooth. Check that it is on and visible in Windows as a COM port.',
@@ -51,7 +60,10 @@ const TXT = {
     upd: v => `Загружено обновление Florytm ${v}. Оно установится при следующем закрытии программы.`,
     updWin: 'Автообновление работает в установленной программе для Windows',
     updReady: 'Обновление уже загружено — закройте и откройте Florytm', latest: v => `У вас последняя версия Florytm ${v}`,
-    noNet: 'Не удалось проверить обновления — нет связи', test: 'Тестовая версия Florytm', prod: 'Рабочая версия Florytm',
+    noNet: 'Не удалось проверить обновления — нет связи', dl: v => `Скачивается Florytm ${v}…`, again: 'Florytm загружается заново…',
+    noDl: 'Не удалось скачать обновление. Скачайте установщик с сайта florytm.pl',
+    keep: 'Нет связи с сервером. Сохранённая копия программы осталась — можно работать дальше.',
+    lose: 'Закрыть Florytm? Несохранённое пропадёт.', stay: 'Остаться', leave: 'Закрыть без сохранения', test: 'Тестовая версия Florytm', prod: 'Рабочая версия Florytm',
     help: 'Открываю страницу RustDesk: скачайте и запустите программу, потом продиктуйте поддержке Florytm свой ID.',
     noPort: 'Не вижу фискального принтера на USB/COM. Проверьте, что Posnet включён и подключён кабелем (и установлен драйвер USB).',
     pickOther: 'Выберите порт принтера (чекового / этикеток)', noPortOther: 'Не вижу принтера на USB/COM/Bluetooth. Проверьте, что он включён и виден в Windows как COM-порт.',
@@ -93,10 +105,30 @@ function layout() {
 
 // Начисто: выбросить сохранённую копию программы (служебный файл и его кэш, кэш браузера) и загрузить заново.
 // Вход, язык и настройки (localStorage) остаются. Нужна, когда после обновления окно открыло неполную старую копию.
+// 1.0.10: только когда сервер отвечает и отдаёт саму программу: без интернета копию выбросили бы, а загрузить новую неоткуда —
+// касса не открылась бы до возвращения связи.
 let hardTimes = [];
+async function canLoad() {
+  try {
+    const get = (u, ms) => net.fetch(u, { cache: 'no-store', signal: AbortSignal.timeout(ms) });
+    const r = await get(APP_URL, 8000); if (!r.ok) return false;
+    const js = (await r.text()).match(/<script[^>]+src="([^"]+)"/); if (!js) return false;
+    const f = await get(new URL(js[1], APP_URL).href, 20000); if (!f.ok) return false;
+    await f.arrayBuffer(); return true;   // программа доходит целиком, а не только первая страница
+  } catch { return false; }
+}
 async function hardReload(why) {
   if (!view) return;
   const wc = view.webContents;
+  const slow = why === 'keys' && setTimeout(() => { if (!wc.isDestroyed()) toast(T().again); }, 1000);
+  const can = await canLoad();
+  if (slow) clearTimeout(slow);
+  if (!can) {
+    if (wc.isDestroyed()) return;
+    if (why === 'keys') toast(T().keep); else wc.reload();
+    return;
+  }
+  if (wc.isDestroyed()) return;
   try {
     await wc.session.clearStorageData({ storages: ['serviceworkers', 'cachestorage'] });
     await wc.session.clearCache();
@@ -196,39 +228,63 @@ function createWindow() {
     lastInput = Date.now();
     if (input.type !== 'keyDown') return;
     const k = input.key, c = input.control || input.meta;
+    // Буква сочетания: при русской и украинской раскладке клавиша R даёт «к» — тогда берём саму клавишу (1.0.10)
+    const L = /^[a-z]$/i.test(k) ? k.toLowerCase() : /^Key[A-Z]$/.test(input.code || '') ? input.code[3].toLowerCase() : '';
     if (k === 'F11') { win.setFullScreen(!win.isFullScreen()); e.preventDefault(); }
     // Ctrl+Shift+R или Ctrl+F5 — начисто (без сохранённой копии программы)
-    else if ((c && input.shift && k.toLowerCase() === 'r') || (c && k === 'F5')) { hardReload('keys'); e.preventDefault(); }
-    else if (k === 'F5' || (c && !input.shift && k.toLowerCase() === 'r')) { wc.reload(); e.preventDefault(); }
+    else if ((c && input.shift && L === 'r') || (c && k === 'F5')) { hardReload('keys'); e.preventDefault(); }
+    else if (k === 'F5' || (c && !input.shift && L === 'r')) { wc.reload(); e.preventDefault(); }
     else if (c && (k === '=' || k === '+')) { setZoom(Math.min(1.5, Math.round((wc.getZoomFactor() + 0.1) * 10) / 10)); e.preventDefault(); }
     else if (c && k === '-') { setZoom(Math.max(0.7, Math.round((wc.getZoomFactor() - 0.1) * 10) / 10)); e.preventDefault(); }
     else if (c && k === '0') { setZoom(null); e.preventDefault(); }
     // Ctrl+Shift+T — рабочая / тестовая версия: только у разработчика (запуск с --dev).
-    else if (DEV && c && input.shift && k.toLowerCase() === 't') {
+    else if (DEV && c && input.shift && L === 't') {
       const s = loadState(); s.test = !s.test; writeState(s);
       APP_URL = s.test ? TEST_URL : PROD_URL; wc.loadURL(APP_URL); toast(s.test ? T().test : T().prod); e.preventDefault();
     }
     // F1 или Ctrl+Shift+H — удалённая помощь (RustDesk).
-    else if (k === 'F1' || (c && input.shift && k.toLowerCase() === 'h')) { remoteHelp(); e.preventDefault(); }
+    else if (k === 'F1' || (c && input.shift && L === 'h')) { remoteHelp(); e.preventDefault(); }
     // Ctrl+Shift+A — запускать Florytm вместе с компьютером (вкл./выкл.).
-    else if (c && input.shift && k.toLowerCase() === 'a') {
+    else if (c && input.shift && L === 'a') {
       const on = setAutostart(loadState().autostart === false);
       toast(on ? T().autoOn : T().autoOff);
       e.preventDefault();
     }
     // Ctrl+Shift+U — проверить обновление программы сейчас.
-    else if (c && input.shift && k.toLowerCase() === 'u') { checkUpdates(true); e.preventDefault(); }
+    else if (c && input.shift && L === 'u') { checkUpdates(true); e.preventDefault(); }
   });
 
   ['resize', 'maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen'].forEach(ev => win.on(ev, () => { layout(); if (!win.isMinimized()) saveState(); }));
   // Свернули из полного экрана — с панели задач окно возвращается снова на весь экран.
   win.on('restore', () => { if (loadState().fullscreen !== false && !win.isFullScreen()) win.setFullScreen(true); });
   win.on('move', saveState);
-  win.on('close', saveState);
+  win.on('close', (e) => {
+    saveState();
+    if (closing || wc.isDestroyed()) return;
+    e.preventDefault(); askClose(wc);
+  });
+}
+
+// 1.0.10: окно закрывают крестиком, а в программе есть несохранённое — сначала вопрос. Страница не отвечает — закрываем сразу.
+let closing = false, asking = false;
+async function unsaved(wc) {
+  try { return !!await Promise.race([wc.executeJavaScript('!!(window.__flUnsaved && window.__flUnsaved())'), new Promise(r => setTimeout(() => r(false), 1500))]); } catch { return false; /* страница упала */ }
+}
+async function askClose(wc) {
+  if (asking) return;
+  asking = true;
+  if (await unsaved(wc)) {
+    if (win.isMinimized()) win.restore();
+    win.focus();
+    const r = await dialog.showMessageBox(win, { type: 'question', message: T().lose, buttons: [T().stay, T().leave], defaultId: 0, cancelId: 0, noLink: true }).catch(() => ({ response: 1 }));
+    if (r.response !== 1) { asking = false; return; }
+  }
+  asking = false; closing = true;
+  if (win && !win.isDestroyed()) win.close();
 }
 
 // ---------- Автообновление оболочки (только Windows) ----------
-let updater = null, updateReady = false, updateVersion = null, lastInput = Date.now();
+let updater = null, updateReady = false, updateVersion = null, updateFailed = false, updateFound = false, lastInput = Date.now();
 function setupUpdater() {
   if (process.platform !== 'win32' || !app.isPackaged) return;
   try {
@@ -237,11 +293,14 @@ function setupUpdater() {
     updater.setFeedURL({ provider: 'generic', url: UPDATE_URL });
     updater.autoDownload = true;
     updater.autoInstallOnAppQuit = true; // ставится тихо, когда программу закрывают
+    updater.on('update-available', () => { updateFound = true; });
+    updater.on('update-not-available', () => { updateFound = false; updateFailed = false; });
     updater.on('update-downloaded', (info) => {
-      updateReady = true; updateVersion = info.version;
+      updateReady = true; updateVersion = info.version; updateFailed = false;
       toast(T().upd(info.version));
     });
-    updater.on('error', () => { /* нет связи или ещё нет выпусков — не мешаем работе */ });
+    // Нет связи или ещё нет выпусков — не мешаем работе. Версия нашлась, а скачать не вышло — страница предложит установщик (1.0.10).
+    updater.on('error', () => { if (updateFound && !updateReady) updateFailed = true; });
     setTimeout(() => checkUpdates(false), 15000);
     setInterval(() => checkUpdates(false), 60 * 60 * 1000);
     // Ночью (3:00–4:59) скачанное обновление ставится само, если кассой не пользуются:
@@ -251,7 +310,7 @@ function setupUpdater() {
 }
 function installNow() {
   if (!updater || !updateReady) return false;
-  saveState();
+  saveState(); closing = true;
   setImmediate(() => updater.quitAndInstall(true, true)); // тихо и сразу открыть снова
   return true;
 }
@@ -265,13 +324,16 @@ async function nightInstall() {
     const r = await view.webContents.executeJavaScript("[!!document.querySelector('.lockpage'), Date.now() - (window.__flLast || 0)]");
     locked = !!r[0]; if (r[1] < idle) idle = r[1];
   } catch { /* страница не отвечает */ }
-  if (locked || idle > 30 * 60 * 1000) installNow();
+  if ((locked || idle > 30 * 60 * 1000) && !await unsaved(view.webContents)) installNow(); // на экране осталось несохранённое — не ночью, а при закрытии
 }
 function checkUpdates(manual) {
   if (!updater) { if (manual) toast(T().updWin); return; }
   if (updateReady) { if (manual) toast(T().updReady); return; }
   updater.checkForUpdates()
-    .then(r => { if (manual && (!r || !r.isUpdateAvailable)) toast(T().latest(app.getVersion())); })
+    .then(r => {
+      if (manual) toast(r && r.isUpdateAvailable ? T().dl(r.updateInfo.version) : T().latest(app.getVersion()));
+      if (r && r.downloadPromise) r.downloadPromise.catch(() => { if (manual) toast(T().noDl); });
+    })
     .catch(() => { if (manual) toast(T().noNet); });
 }
 
@@ -301,13 +363,16 @@ function zoomInfo() { return { zoom: zoomFor() }; }
 ipcMain.handle('zoom:get', guard(() => zoomInfo()));
 ipcMain.handle('zoom:set', guard((z) => setZoom(z)));
 // Обновление программы: состояние для полоски «Готова новая версия» и кнопка «Обновить сейчас».
-ipcMain.handle('upd:status', guard(() => ({ current: app.getVersion(), ready: updateReady, version: updateVersion, auto: !!updater })));
+ipcMain.handle('upd:status', guard(() => ({ current: app.getVersion(), ready: updateReady, version: updateVersion, auto: !!updater, failed: updateFailed })));
 ipcMain.handle('upd:now', guard(() => installNow()));
 ipcMain.handle('auto:get', guard(() => loadState().autostart !== false));
 ipcMain.handle('auto:set', guard((on) => setAutostart(!!on)));
 // Какое устройство подключают: 'fiscal' — Posnet (ищем сами), 'other' — чековый принтер и т. п. (без Posnet, при нескольких — выбор).
 let portKind = 'fiscal';
 ipcMain.handle('serial:kind', guard((k) => { portKind = k === 'other' ? 'other' : 'fiscal'; }));
+
+// Компьютер выключают (Mac, Linux): не держать его вопросом о несохранённом.
+app.whenReady().then(() => powerMonitor.on('shutdown', () => { closing = true; setTimeout(() => { closing = false; }, 60000); }));
 
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
 
